@@ -12,7 +12,7 @@ services:
     ports:
       - "8501:8501"
     env_file:
-      - .env                        # injects ANTHROPIC_API_KEY from your .env
+      - .env                        # injects GROQ_API_KEY and TAVILY_API_KEY from your .env
     volumes:
       - chroma_data:/app/chroma_db  # ChromaDB survives container restarts
     restart: unless-stopped

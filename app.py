@@ -30,11 +30,21 @@ progress-rendering code below keys every update by node name so each card
 updates independently of when its sibling nodes finish.
 """
 
+import os
 import json
 from dotenv import load_dotenv
 load_dotenv()   # must happen before any import that initializes the Groq/Tavily clients
 
 import streamlit as st
+
+# Sync Streamlit Cloud secrets (if configured) into os.environ so src/agents.py
+# and src/tools.py work identically on localhost, Docker, and Streamlit Cloud.
+try:
+    for _secret_key in ("GROQ_API_KEY", "TAVILY_API_KEY"):
+        if not os.environ.get(_secret_key) and _secret_key in st.secrets:
+            os.environ[_secret_key] = str(st.secrets[_secret_key])
+except Exception:
+    pass
 
 from src.graph import venture_graph
 from src.rag import seed_accelerator_knowledge
@@ -42,11 +52,14 @@ from config import STAGE_LABELS, AGENT_METADATA
 
 st.set_page_config(page_title="AI Venture Studio", page_icon="🚀", layout="wide")
 
-# Seed the static accelerator-knowledge RAG collection once per process.
-# seed_accelerator_knowledge() is idempotent (skips re-seeding if already
-# populated — see rag.py), so calling it on every script rerun is safe and
-# cheap, not just safe-but-wasteful.
-seed_accelerator_knowledge()
+
+@st.cache_resource
+def _init_knowledge_base():
+    """Seed the static accelerator-knowledge RAG collection once per server process."""
+    seed_accelerator_knowledge()
+
+
+_init_knowledge_base()
 
 
 # ─────────────────────────────────────────────────────────────────────────
@@ -65,9 +78,19 @@ if "final_state" not in st.session_state:
 # ─────────────────────────────────────────────────────────────────────────
 st.title("🚀 AI Venture Studio")
 st.caption(
-    "Eight specialized Claude agents evaluate your startup pitch in two "
+    "Eight specialized AI agents evaluate your startup pitch in two "
     "parallel stages, then a VC agent delivers the final verdict."
 )
+
+# Fail gracefully with a clear message if deployed without API keys configured.
+_missing_keys = [k for k in ("GROQ_API_KEY", "TAVILY_API_KEY") if not os.environ.get(k)]
+if _missing_keys:
+    st.error(
+        f"Missing required API key(s): {', '.join(_missing_keys)}. "
+        "Add them to your `.env` file locally, or in your hosting platform's "
+        "Secrets / Environment Variables settings, then restart the app."
+    )
+    st.stop()
 
 raw_pitch = st.text_area(
     "Describe your startup idea",

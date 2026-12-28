@@ -30,8 +30,18 @@ load_dotenv()
 
 from tavily import TavilyClient
 
-# Initialize once at module level — same pattern as the LLM client
-_tavily_client = TavilyClient(api_key=os.environ.get("TAVILY_API_KEY"))
+# Lazy-initialized so imports work even before cloud secrets are injected
+_tavily_client = None
+
+
+def _get_tavily_client() -> TavilyClient:
+    global _tavily_client
+    if _tavily_client is None:
+        api_key = os.environ.get("TAVILY_API_KEY")
+        if not api_key:
+            raise ValueError("TAVILY_API_KEY is not set.")
+        _tavily_client = TavilyClient(api_key=api_key)
+    return _tavily_client
 
 
 def web_search(query: str, max_results: int = 5) -> str:
@@ -47,7 +57,7 @@ def web_search(query: str, max_results: int = 5) -> str:
     keeping the search depth equivalent.
     """
     try:
-        results = _tavily_client.search(
+        results = _get_tavily_client().search(
             query=query,
             max_results=max_results,
             search_depth="advanced",   # more thorough than "basic"

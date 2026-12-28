@@ -47,8 +47,18 @@ from src.rag import (
 from dotenv import load_dotenv
 load_dotenv()
 
-# ─── GROQ CLIENT ──────────────────────────────────────────────────────────────
-client = Groq(api_key=os.environ.get("GROQ_API_KEY"))
+# ─── GROQ CLIENT (lazy-initialized so imports work before secrets load) ───────
+_client = None
+
+
+def _get_groq_client() -> Groq:
+    global _client
+    if _client is None:
+        api_key = os.environ.get("GROQ_API_KEY")
+        if not api_key:
+            raise ValueError("GROQ_API_KEY is not set.")
+        _client = Groq(api_key=api_key)
+    return _client
 
 # ─── CONCURRENCY CONTROL ──────────────────────────────────────────────────────
 # Groq free tier: 30 RPM. With 3 parallel agents, semaphore of 5 is
@@ -105,7 +115,7 @@ def _call_groq_with_retry(
     for attempt in range(MAX_RETRIES + 1):
         try:
             with _api_semaphore:
-                response = client.chat.completions.create(
+                response = _get_groq_client().chat.completions.create(
                     model=MODEL_NAME,
                     messages=[
                         {"role": "system", "content": system_prompt},

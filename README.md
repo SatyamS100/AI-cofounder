@@ -1,11 +1,11 @@
 # AI Venture Studio
 
 A multi-agent startup evaluation system. Submit a pitch; 8 specialized
-Claude agents analyze it across market, customer, technical, and investor
+AI agents analyze it across market, customer, technical, and investor
 dimensions in two parallel stages; a final VC agent delivers the final
 investment verdict.
 
-Built with **Python · LangGraph · ChromaDB · Groq API (`llama-3.3-70b-versatile`) · Tavily Search**
+Built with **Python · LangGraph · ChromaDB · Groq API (`openai/gpt-oss-120b`) · Tavily Search · Streamlit**
 
 ---
 
@@ -103,7 +103,7 @@ Open `http://localhost:8501`. On first run, ChromaDB seeds itself with the 128-d
 ## Docker (local)
 
 ```bash
-cp .env.example .env      # add your real ANTHROPIC_API_KEY
+cp .env.example .env      # add your real GROQ_API_KEY and TAVILY_API_KEY
 
 docker compose up --build  # first run; subsequent runs: docker compose up
 ```
@@ -116,25 +116,44 @@ The ChromaDB data persists in a named Docker volume (`chroma_data`) — it survi
 
 ## Deploying to the cloud
 
-### Option A — Railway (easiest, free tier available)
+### Option A — Streamlit Community Cloud (free, fastest)
 
-1. Push to GitHub (see below)
-2. Go to [railway.app](https://railway.app) → New Project → Deploy from GitHub repo
-3. Railway auto-detects the Dockerfile and builds it
-4. Add environment variable: `ANTHROPIC_API_KEY` = your real key
-5. Railway gives you a public HTTPS URL
+1. Go to [share.streamlit.io](https://share.streamlit.io) and sign in with GitHub
+2. Click **Create app** → select repository `SatyamS100/AI-cofounder`, branch `main`, main file `app.py`
+3. Open **Advanced settings → Secrets** and add:
+   ```toml
+   GROQ_API_KEY = "gsk_your_groq_key"
+   TAVILY_API_KEY = "tvly-your_tavily_key"
+   ```
+4. Click **Deploy** — you get a live public `https://*.streamlit.app` URL
+
+### Option B — Hugging Face Spaces (free, Docker, 16 GB RAM)
+
+1. Create a new Space on [huggingface.co/spaces](https://huggingface.co/spaces) with **Docker** SDK
+2. Push this repo to the Space (or connect via GitHub Actions)
+3. In **Settings → Variables and secrets**, add:
+   - `GROQ_API_KEY`
+   - `TAVILY_API_KEY`
+   - Variable `PORT` = `7860`
+4. The Space builds the Dockerfile automatically and serves a live HTTPS URL
+
+### Option C — Railway
+
+1. Go to [railway.app](https://railway.app) → New Project → Deploy from GitHub repo (`SatyamS100/AI-cofounder`)
+2. Railway auto-detects the Dockerfile and injects `$PORT` automatically
+3. Add environment variables: `GROQ_API_KEY` and `TAVILY_API_KEY`
+4. Railway gives you a public HTTPS URL
 
 Volume persistence on Railway: add a Railway Volume mounted at `/app/chroma_db`
 
-### Option B — Render
+### Option D — Render
 
-1. Push to GitHub
-2. Go to [render.com](https://render.com) → New → Web Service → connect repo
-3. Runtime: Docker (auto-detected from Dockerfile)
-4. Add env var: `ANTHROPIC_API_KEY`
-5. For ChromaDB persistence: add a Render Disk mounted at `/app/chroma_db`
+1. Go to [render.com](https://render.com) → New → Web Service → connect `SatyamS100/AI-cofounder`
+2. Runtime: Docker (auto-detected from Dockerfile; reads `$PORT` automatically)
+3. Add env vars: `GROQ_API_KEY` and `TAVILY_API_KEY`
+4. For ChromaDB persistence: add a Render Disk mounted at `/app/chroma_db`
 
-### Option C — Google Cloud Run
+### Option E — Google Cloud Run
 
 ```bash
 gcloud builds submit --tag gcr.io/YOUR_PROJECT/ai-venture-studio
@@ -142,7 +161,7 @@ gcloud run deploy ai-venture-studio \
   --image gcr.io/YOUR_PROJECT/ai-venture-studio \
   --platform managed \
   --port 8501 \
-  --set-env-vars ANTHROPIC_API_KEY=sk-ant-your-key \
+  --set-env-vars GROQ_API_KEY=gsk_your_key,TAVILY_API_KEY=tvly-your_key \
   --allow-unauthenticated
 ```
 
