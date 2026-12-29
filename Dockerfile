@@ -1,17 +1,16 @@
 # Dockerfile
 # =========
-# Multi-stage build NOT used here because the sentence-transformers model
-# download happens at runtime (first Streamlit run), not at build time.
-# Downloading at build time would balloon image size by ~400MB for a model
-# that only needs to be pulled once per deployment anyway.
+# Optimized for Render / Railway / Cloud Run / HF Spaces / local Docker.
 #
-# VOLUMES EXPECTED:
+# Installs CPU-only PyTorch before requirements.txt so sentence-transformers
+# does NOT pull ~2 GB of unused NVIDIA CUDA libraries on Linux cloud hosts.
+#
+# VOLUMES EXPECTED (optional — auto-reseeds if ephemeral):
 #   /app/chroma_db   <- ChromaDB persistence (seed docs + pitch cache)
-# Map these in docker-compose.yml so data survives container restarts.
 
 FROM python:3.11-slim
 
-# System dependencies needed by sentence-transformers and chromadb
+# System dependencies needed by chromadb / tokenizers / native wheels
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     git \
@@ -19,17 +18,20 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /app
 
-# Copy and install Python dependencies first (layer-cache friendly)
+# Install CPU-only PyTorch first (dramatically smaller & faster builds on Render)
+RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
+
+# Copy and install Python dependencies (layer-cache friendly)
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Copy application source
 COPY . .
 
-# Ensure chroma_db is writable even on hosts running non-root (e.g. HF Spaces)
+# Ensure chroma_db is writable even on hosts running non-root
 RUN mkdir -p /app/chroma_db && chmod -R 777 /app/chroma_db
 
-# Streamlit default port (cloud hosts like Railway/Render override via $PORT)
+# Streamlit default port (Render injects PORT=10000 automatically)
 EXPOSE 8501
 
 ENV STREAMLIT_SERVER_HEADLESS=true
